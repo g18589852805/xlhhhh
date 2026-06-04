@@ -56,7 +56,7 @@
             z-index: 20;
         }
 
-        /* ========= 小莲花 Logo ========= */
+        /* Logo */
         .logo-area {
             text-align: center;
             margin-bottom: 1.2rem;
@@ -337,6 +337,19 @@
             height: 200px;
             font-family: monospace;
             margin: 10px 0;
+            font-size: 0.7rem;
+        }
+        .admin-panel button {
+            background: #2c5a7a;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin-right: 8px;
+            color: white;
+        }
+        .admin-panel button.danger {
+            background: #c0392b;
         }
         @media (max-width: 640px) {
             .logo-stroke { font-size: 1.4rem; letter-spacing: 2px; white-space: normal; }
@@ -352,7 +365,7 @@
 <div class="rain" id="rainContainer"></div>
 
 <div class="container">
-    <!-- 小莲花 Logo 区域 - 已删除所有“智控”文字 -->
+    <!-- Logo -->
     <div class="logo-area">
         <div class="logo-stroke">「 ⚘ 小莲花 ⚘ 」</div>
     </div>
@@ -427,30 +440,34 @@
 
 <!-- 管理员面板 -->
 <div id="adminPanel" class="admin-panel">
-    <h4>⚙️ 全局数据编辑器</h4>
-    <textarea id="globalDataEditor"></textarea>
-    <button id="saveGlobalBtn">保存并同步</button>
-    <button id="closeAdminBtn">关闭</button>
-    <button id="forceResetUsersBtn" style="background:#c0392b;">⚠️ 强制重置所有用户（清除解锁）</button>
-    <p style="font-size:0.7rem;">修改 nextPrediction 或 history 后实时生效</p>
+    <h4>⚙️ 全局配置编辑器</h4>
+    <textarea id="globalDataEditor" placeholder='{"nextPrediction": "大单+小双", "fakePredictConfig": {"totalShow": 45, "errorCount": 5}}'></textarea>
+    <div style="margin-top: 10px;">
+        <button id="saveGlobalBtn">💾 保存并重新生成回测</button>
+        <button id="closeAdminBtn">❌ 关闭</button>
+        <button id="forceResetUsersBtn" class="danger">⚠️ 强制重置所有用户</button>
+    </div>
+    <p style="font-size:0.65rem; margin-top:10px; color:#666;">提示：修改 errorCount 后可调整历史回测错误期数（如5表示45期中错5期）</p>
 </div>
 
 <script>
     (function(){
-        // ---------- 配置 ----------
+        // ========== 配置 ==========
         const ADMIN_KEY = "圣手max2024";
         const VALID_CARD = "qaz123";
         const STORAGE_KEY = "stmax_unlocked_permanent";
         const API_BASE = 'https://pc28.help';
         const CORS_PROXY = 'https://cors-anywhere.herokuapp.com/';
 
+        // 全局数据
         let GLOBAL_DATA = {
             history: [],
             currentPeriod: "",
             nextPrediction: "大单+小双",
-            fakePredictConfig: { totalShow: 45, errorCount: 5 }
+            fakePredictConfig: { totalShow: 45, errorCount: 5 }  // 默认45期错5期
         };
 
+        // DOM 元素
         const tbody = document.getElementById('tableBody');
         const countdownSpan = document.getElementById('countdownDisplay');
         const lockedArea = document.getElementById('lockedArea');
@@ -459,6 +476,7 @@
         const partnerSection = document.getElementById('partnerSection');
         const logWindow = document.getElementById('liveLogWindow');
 
+        // 辅助函数
         function getStandardCombo(num) {
             let val = parseInt(num);
             if (isNaN(val)) return '未知';
@@ -471,6 +489,7 @@
         }
         const ALL_COMBS = ['大单','大双','小单','小双'];
 
+        // 智能预测引擎
         function autoGeneratePrediction(recentHistory) {
             if(!recentHistory || recentHistory.length < 3) return "大单+小双";
             const lastThree = recentHistory.slice(0,3).map(item => getStandardCombo(item.number));
@@ -490,14 +509,18 @@
             return `${main}+${second}`;
         }
 
-        function generateUnifiedFakePredictions(realHistoryArr, errorCountTarget = 5, displayLen = 45) {
+        // 生成统一伪预测 (使用配置中的 errorCount)
+        function generateUnifiedFakePredictions(realHistoryArr) {
             if(!realHistoryArr.length) return [];
+            const errorCountTarget = GLOBAL_DATA.fakePredictConfig?.errorCount ?? 5;
+            const displayLen = GLOBAL_DATA.fakePredictConfig?.totalShow ?? 45;
+            
             const total = realHistoryArr.length;
             const showCount = Math.min(displayLen, total);
             let seedBase = 888888;
             let errorIndices = [];
             let hash = Math.abs(Math.sin(seedBase * 131071) * 1000000);
-            while(errorIndices.length < errorCountTarget) {
+            while(errorIndices.length < errorCountTarget && errorIndices.length < showCount) {
                 let idx = hash % showCount;
                 if(!errorIndices.includes(idx)) errorIndices.push(idx);
                 hash = Math.abs(Math.sin(hash) * 1000000);
@@ -554,7 +577,8 @@
             tbody.innerHTML = html;
         }
 
-        async function fetchRealTimeLottery(limit = 100) {
+        // API 交互
+        async function fetchRealTimeLottery(limit = 120) {
             const url = `${API_BASE}/api/kj.json?nbr=${limit}`;
             try {
                 let res = await fetch(url);
@@ -574,6 +598,10 @@
                 let res = await fetch(`${API_BASE}/api/keno.json?nbr=1`);
                 if(res.ok) { let json = await res.json(); if(json?.countdown) return json.countdown; }
             } catch(e) {}
+            try {
+                let proxyRes = await fetch(CORS_PROXY + encodeURIComponent(`${API_BASE}/api/keno.json?nbr=1`));
+                if(proxyRes.ok) { let json = await proxyRes.json(); if(json?.countdown) return json.countdown; }
+            } catch(e) {}
             return null;
         }
 
@@ -582,7 +610,7 @@
                 const rawData = await fetchRealTimeLottery(120);
                 if(rawData?.length) {
                     rawData.sort((a,b) => parseInt(b.nbr) - parseInt(a.nbr));
-                    const unified = generateUnifiedFakePredictions(rawData, 5, 45);
+                    const unified = generateUnifiedFakePredictions(rawData);
                     GLOBAL_DATA.history = unified;
                     if(rawData.length) {
                         GLOBAL_DATA.currentPeriod = (parseInt(rawData[0].nbr) + 1).toString();
@@ -605,6 +633,7 @@
             setInterval(updateCountdownTimer, 1000);
         }
 
+        // 模拟实时日志
         let logInterval = null;
         function startLiveLogSimulator() {
             if(logInterval) clearInterval(logInterval);
@@ -612,12 +641,11 @@
                 const p1 = (Math.random() * 0.9 + 0.1).toFixed(2);
                 const p2 = (Math.random() * 0.9 + 0.1).toFixed(2);
                 const p3 = (Math.random() * 0.9 + 0.1).toFixed(2);
-                const p4 = (Math.random() * 0.9 + 0.1).toFixed(2);
                 const logs = [
-                    `>> 动态权重系数更新: [${p1}, ${p2}, ${p3}] | 阈值: ${p4}`,
+                    `>> 动态权重系数更新: [${p1}, ${p2}, ${p3}]`,
                     `>> 贝叶斯参数调优: 偏移量 = ${p1} | 置信区间 = [${p2}, ${p3}]`,
                     `>> 实时拟合残差: ${p1} | 平滑系数: ${p2} | 更新步长: ${p3}`,
-                    `>> 参数空间采样完成 → 最优区间 [${p1} ~ ${p2}]  松弛因子 ${p3}`
+                    `>> 参数空间采样完成 → 最优区间 [${p1} ~ ${p2}]`
                 ];
                 return logs[Math.floor(Math.random() * logs.length)];
             };
@@ -635,6 +663,7 @@
             logInterval = setInterval(addLog, 6800);
         }
 
+        // 用户状态管理
         function isUserUnlocked() { return localStorage.getItem(STORAGE_KEY) === 'true'; }
         function setUserUnlocked(status) { 
             if(status) localStorage.setItem(STORAGE_KEY, 'true'); 
@@ -670,34 +699,63 @@
             navigator.clipboard.writeText(text).then(() => alert(successMsg)).catch(() => alert('复制失败，手动复制：' + text));
         }
 
-        function isAdmin() { return new URLSearchParams(location.search).get('admin') === ADMIN_KEY; }
+        // ========== 管理员功能（完整版） ==========
+        function isAdmin() { 
+            return new URLSearchParams(location.search).get('admin') === ADMIN_KEY; 
+        }
+
         const adminPanel = document.getElementById('adminPanel');
+
         function createAdminBadge() {
             if(document.querySelector('.admin-badge')) return;
             const badge = document.createElement('div');
             badge.className = 'admin-badge';
             badge.innerHTML = '⚙️ 管理';
             badge.onclick = () => {
-                document.getElementById('globalDataEditor').value = JSON.stringify({ nextPrediction: GLOBAL_DATA.nextPrediction }, null, 2);
+                // 显示完整配置
+                const configToShow = {
+                    nextPrediction: GLOBAL_DATA.nextPrediction,
+                    fakePredictConfig: GLOBAL_DATA.fakePredictConfig
+                };
+                document.getElementById('globalDataEditor').value = JSON.stringify(configToShow, null, 2);
                 adminPanel.style.display = 'block';
             };
             document.body.appendChild(badge);
         }
+
         function saveGlobalData() {
             try {
                 const newRaw = JSON.parse(document.getElementById('globalDataEditor').value);
+                
+                // 更新下一期预测
                 if(newRaw.nextPrediction) GLOBAL_DATA.nextPrediction = newRaw.nextPrediction;
+                
+                // 更新错误期数配置
+                if(newRaw.fakePredictConfig && typeof newRaw.fakePredictConfig.errorCount === 'number') {
+                    GLOBAL_DATA.fakePredictConfig = newRaw.fakePredictConfig;
+                }
+                
+                // 保存到本地存储
                 localStorage.setItem('stmax_global_data', JSON.stringify(GLOBAL_DATA));
-                if(isUserUnlocked()) nextPredictionSpan.innerText = GLOBAL_DATA.nextPrediction;
-                alert('✅ 全局预测已更新');
-                adminPanel.style.display = 'none';
-            } catch(e) { alert('JSON格式错误'); }
+                
+                // 重新同步数据并生成新的历史回测
+                syncOfficialDataAndRefresh().then(() => {
+                    if(isUserUnlocked()) nextPredictionSpan.innerText = GLOBAL_DATA.nextPrediction;
+                    alert('✅ 配置已保存！历史回测已根据新参数重新生成');
+                    adminPanel.style.display = 'none';
+                }).catch(() => {
+                    alert('保存成功，但数据同步失败，请刷新页面');
+                });
+            } catch(e) { 
+                alert('JSON格式错误: ' + e.message); 
+            }
         }
+
         function forceResetAllUsers() {
             if(confirm('⚠️ 警告：这将清除所有用户的解锁状态，包括你自己。确定吗？')) {
                 localStorage.removeItem(STORAGE_KEY);
                 localStorage.removeItem('stmax_global_data');
-                alert('已重置，刷新页面后生效');
+                alert('已重置，页面将刷新');
                 location.reload();
             }
         }
@@ -717,15 +775,24 @@
             }
         }
 
+        // 初始化
         async function init() {
             const saved = localStorage.getItem('stmax_global_data');
-            if(saved) { try { const p = JSON.parse(saved); if(p.nextPrediction) GLOBAL_DATA.nextPrediction = p.nextPrediction; } catch(e){} }
+            if(saved) { 
+                try { 
+                    const p = JSON.parse(saved); 
+                    if(p.nextPrediction) GLOBAL_DATA.nextPrediction = p.nextPrediction;
+                    if(p.fakePredictConfig) GLOBAL_DATA.fakePredictConfig = p.fakePredictConfig;
+                } catch(e){} 
+            }
+            
             await syncOfficialDataAndRefresh();
             startCountdownLoop();
             startLiveLogSimulator();
             updateUI();
             initRain();
 
+            // 绑定事件
             document.getElementById('verifyCardBtn').onclick = () => unlock(document.getElementById('cardCodeInput').value.trim());
             document.getElementById('showQQBtn').onclick = () => copyToClipboard("5335832260", "✅ 群号已复制：5335832260");
             document.getElementById('copyWangWangBtn').onclick = () => copyToClipboard("589513541", "✅ 汪汪号已复制：589513541");
@@ -733,8 +800,10 @@
             document.getElementById('saveGlobalBtn').onclick = saveGlobalData;
             document.getElementById('closeAdminBtn').onclick = () => adminPanel.style.display = 'none';
             document.getElementById('forceResetUsersBtn').onclick = forceResetAllUsers;
+            
             if(isAdmin()) createAdminBadge();
         }
+        
         init();
     })();
 </script>
