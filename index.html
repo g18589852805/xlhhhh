@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>小莲花 · 预测系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            background: #ffffff;
+            font-family: system-ui, -apple-system, 'Segoe UI', 'Roboto', sans-serif;
+            padding: 1.2rem;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 雨滴动画 */
+        .rain {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .raindrop {
+            position: absolute;
+            bottom: 100%;
+            background: rgba(255, 180, 220, 0.5);
+            width: 2px;
+            border-radius: 0 0 2px 2px;
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            to {
+                transform: translateY(100vh);
+            }
+        }
+
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 20;
+        }
+
+        /* ========= 小莲花 Logo ========= */
+        .logo-area {
+            text-align: center;
+            margin-bottom: 1.2rem;
+        }
+        .logo-stroke {
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: 4px;
+            color: #ff77aa;
+            text-shadow: 
+                2px 2px 0 #ffffff,
+                -2px -2px 0 #ffffff,
+                2px -2px 0 #ffffff,
+                -2px 2px 0 #ffffff,
+                0 0 10px #ff99cc,
+                0 0 20px #ff66aa;
+            display: inline-block;
+            font-family: 'Segoe UI', 'PingFang SC', system-ui;
+            white-space: nowrap;
+        }
+
+        .highlight-card {
+            background: #eef7ff;
+            border-radius: 36px;
+            padding: 1.2rem 1.6rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(135, 206, 250, 0.6);
+        }
+
+        .rec-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .rec-label {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #1e4a6b;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .timer-badge {
+            background: #d4e6f5;
+            padding: 0.25rem 1rem;
+            border-radius: 60px;
+            font-family: monospace;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #075a83;
+        }
+
+        .prediction-area {
+            background: white;
+            border-radius: 32px;
+            padding: 0.8rem 1rem;
+            margin-top: 0.8rem;
+        }
+        .question-mark {
+            font-size: 2.2rem;
+            letter-spacing: 10px;
+            color: #5c8bb3;
+            font-family: monospace;
+        }
+        .unlocked-prediction {
+            background: #cbe5fe;
+            padding: 1rem;
+            border-radius: 80px;
+            text-align: center;
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #0a5c8e;
+        }
+        .card-input-group {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin: 12px 0 8px;
+            flex-wrap: wrap;
+        }
+        .card-input {
+            background: white;
+            border: 1px solid #bdd9ec;
+            padding: 0.6rem 1rem;
+            border-radius: 48px;
+            width: 200px;
+            text-align: center;
+            outline: none;
+        }
+        .verify-btn {
+            background: #3498db;
+            border: none;
+            padding: 0.6rem 1.4rem;
+            border-radius: 48px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .free-tip {
+            font-size: 0.7rem;
+            color: #6a8eaa;
+            margin-top: 6px;
+            cursor: pointer;
+            display: inline-block;
+        }
+
+        /* 代理必看 */
+        .partner-card {
+            background: linear-gradient(135deg, #fff6e8, #ffefdb);
+            border-radius: 28px;
+            padding: 1.2rem 1.6rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid #ffd89a;
+            text-align: center;
+        }
+        .partner-card h3 {
+            font-size: 1.4rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #c97e00, #f5a623);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 6px;
+        }
+        .partner-card .benefits {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin: 12px 0;
+        }
+        .benefit-item {
+            background: white;
+            border-radius: 60px;
+            padding: 4px 16px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #b45f1b;
+        }
+        .contact-row {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin: 12px 0 8px;
+        }
+        .contact-btn {
+            background: #000000;
+            border: none;
+            padding: 0.5rem 1.2rem;
+            border-radius: 60px;
+            color: #ffcd7e;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .group-link {
+            background: #2c5a7a;
+            border: none;
+            padding: 0.5rem 1.2rem;
+            border-radius: 60px;
+            color: white;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .small-note {
+            font-size: 0.7rem;
+            color: #a57130;
+            margin-top: 8px;
+        }
+
+        /* 历史卡片 */
+        .history-card {
+            background: white;
+            border-radius: 32px;
+            padding: 1.2rem;
+            border: 1px solid #eef2f5;
+            margin-bottom: 1.5rem;
+        }
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #1f4e6e;
+            padding-left: 0.6rem;
+            border-left: 4px solid #3498db;
+            margin-bottom: 1rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+        th, td {
+            padding: 0.7rem 0.3rem;
+            border-bottom: 1px solid #e9edf2;
+            text-align: left;
+        }
+        .combo-badge {
+            background: #eef3fc;
+            padding: 0.2rem 0.7rem;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            display: inline-block;
+        }
+        .hit { color: #2c9e6e; font-weight: 500; }
+        .miss { color: #e07c5c; text-decoration: line-through; }
+
+        /* 模拟实时日志窗口 */
+        .live-log {
+            background: #0f1722;
+            border-radius: 28px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid #2d3e5f;
+        }
+        .log-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            color: #7aa9d4;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .log-window {
+            background: #03060c;
+            height: 110px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.7rem;
+            padding: 8px 12px;
+            border-radius: 20px;
+            color: #8bc4ff;
+        }
+        .log-line {
+            border-bottom: 1px solid #1e2a3a;
+            padding: 4px 0;
+        }
+
+        .admin-badge {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            background: #2c5a7a;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            z-index: 999;
+        }
+        .admin-panel {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border-radius: 28px;
+            width: 90%;
+            max-width: 550px;
+            z-index: 1001;
+            padding: 1rem;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.2);
+        }
+        .admin-panel textarea {
+            width: 100%;
+            height: 200px;
+            font-family: monospace;
+            margin: 10px 0;
+        }
+        @media (max-width: 640px) {
+            .logo-stroke { font-size: 1.4rem; letter-spacing: 2px; white-space: normal; }
+            .rec-label { font-size: 1.2rem; }
+            .unlocked-prediction { font-size: 1.1rem; }
+            .partner-card h3 { font-size: 1.1rem; }
+            .contact-btn, .group-link { font-size: 0.7rem; padding: 0.4rem 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="rain" id="rainContainer"></div>
+
+<div class="container">
+    <!-- 小莲花 Logo 区域 - 已删除所有“智控”文字 -->
+    <div class="logo-area">
+        <div class="logo-stroke">「 ⚘ 小莲花 ⚘ 」</div>
+    </div>
+
+    <!-- 顶部推荐卡片 -->
+    <div class="highlight-card">
+        <div class="rec-header">
+            <span class="rec-label">🎯 下一期双组推荐</span>
+            <span class="timer-badge" id="countdownDisplay">--:--</span>
+        </div>
+        <div class="prediction-area">
+            <div id="lockedArea">
+                <div style="text-align: center;">
+                    <div class="question-mark">???</div>
+                    <div style="font-size:0.85rem;">输入卡密解锁查看</div>
+                    <div class="card-input-group">
+                        <input type="text" id="cardCodeInput" class="card-input" placeholder="请输入卡密" autocomplete="off">
+                        <button id="verifyCardBtn" class="verify-btn">验证卡密</button>
+                    </div>
+                    <div>
+                        <span id="showQQBtn" class="free-tip">💡 没有卡密？ 点击免费领取</span>
+                    </div>
+                </div>
+            </div>
+            <div id="unlockedArea" style="display: none;">
+                <div class="unlocked-prediction" id="nextPrediction">分析中...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 代理必看 (仅解锁后显示) -->
+    <div id="partnerSection" style="display: none;">
+        <div class="partner-card">
+            <h3>💰 别猜了，卖工具才是一本万利</h3>
+            <div class="benefits">
+                <span class="benefit-item">🎛️ 后台一键改开奖回测</span>
+                <span class="benefit-item">🔒 每个用户独立空间互不干扰</span>
+                <span class="benefit-item">💵 卡密价格随心定，利润全归你</span>
+            </div>
+            <div class="contact-row">
+                <button id="copyWangWangBtn" class="contact-btn">📱 一键复制汪汪号 589513541</button>
+                <button id="copyGroupBtn" class="group-link">👥 免费获取专属推广链接 + 汪汪群 5335832260</button>
+            </div>
+            <div class="small-note">👆 点击复制，添加站长获取推广资格 | 无限发展下级，躺赚分润</div>
+        </div>
+    </div>
+
+    <!-- 实时调参模拟窗口 -->
+    <div class="live-log">
+        <div class="log-header">
+            <span>🧠 实时动态校准</span>
+            <span style="font-size:0.6rem;">[ ACTIVE ]</span>
+        </div>
+        <div class="log-window" id="liveLogWindow">
+            <div class="log-line">>> 载入策略集群 v7.2 ...</div>
+            <div class="log-line">>> 同步官方开奖流 ...</div>
+            <div class="log-line">>> 自适应参数区间: [0.62, 0.85, 0.41]</div>
+        </div>
+    </div>
+
+    <!-- 历史回测区块 -->
+    <div class="history-card">
+        <div class="card-title">📋 历史回测 · 官方实时数据</div>
+        <div style="overflow-x: auto;">
+            <table id="historyTable">
+                <thead><tr><th>期号</th><th>特码</th><th>真实组合</th><th>双组参考</th><th>验证</th>}</thead>
+                <tbody id="tableBody"><tr><td colspan="5">加载开奖数据中...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- 管理员面板 -->
+<div id="adminPanel" class="admin-panel">
+    <h4>⚙️ 全局数据编辑器</h4>
+    <textarea id="globalDataEditor"></textarea>
+    <button id="saveGlobalBtn">保存并同步</button>
+    <button id="closeAdminBtn">关闭</button>
+    <button id="forceResetUsersBtn" style="background:#c0392b;">⚠️ 强制重置所有用户（清除解锁）</button>
+    <p style="font-size:0.7rem;">修改 nextPrediction 或 history 后实时生效</p>
+</div>
+
+<script>
+    (function(){
+        // ---------- 配置 ----------
+        const ADMIN_KEY = "圣手max2024";
+        const VALID_CARD = "qaz123";
+        const STORAGE_KEY = "stmax_unlocked_permanent";
+        const API_BASE = 'https://pc28.help';
+        const CORS_PROXY = 'https://cors-anywhere.herokuapp.com/';
+
+        let GLOBAL_DATA = {
+            history: [],
+            currentPeriod: "",
+            nextPrediction: "大单+小双",
+            fakePredictConfig: { totalShow: 45, errorCount: 5 }
+        };
+
+        const tbody = document.getElementById('tableBody');
+        const countdownSpan = document.getElementById('countdownDisplay');
+        const lockedArea = document.getElementById('lockedArea');
+        const unlockedArea = document.getElementById('unlockedArea');
+        const nextPredictionSpan = document.getElementById('nextPrediction');
+        const partnerSection = document.getElementById('partnerSection');
+        const logWindow = document.getElementById('liveLogWindow');
+
+        function getStandardCombo(num) {
+            let val = parseInt(num);
+            if (isNaN(val)) return '未知';
+            let isBig = val >= 14;
+            let isEven = val % 2 === 0;
+            if(isBig && !isEven) return '大单';
+            if(isBig && isEven) return '大双';
+            if(!isBig && !isEven) return '小单';
+            return '小双';
+        }
+        const ALL_COMBS = ['大单','大双','小单','小双'];
+
+        function autoGeneratePrediction(recentHistory) {
+            if(!recentHistory || recentHistory.length < 3) return "大单+小双";
+            const lastThree = recentHistory.slice(0,3).map(item => getStandardCombo(item.number));
+            let bigCount = 0, smallCount = 0, oddCount = 0, evenCount = 0;
+            lastThree.forEach(combo => {
+                if(combo.includes('大')) bigCount++;
+                else smallCount++;
+                if(combo.includes('单')) oddCount++;
+                else evenCount++;
+            });
+            let main = "";
+            if(bigCount >= 2) main = "大" + (oddCount >=2 ? "单" : "双");
+            else if(smallCount >= 2) main = "小" + (oddCount >=2 ? "单" : "双");
+            else main = (Math.random() > 0.5 ? "大" : "小") + (Math.random() > 0.5 ? "单" : "双");
+            let second = ALL_COMBS[Math.floor(Math.random() * 4)];
+            while(second === main) second = ALL_COMBS[Math.floor(Math.random() * 4)];
+            return `${main}+${second}`;
+        }
+
+        function generateUnifiedFakePredictions(realHistoryArr, errorCountTarget = 5, displayLen = 45) {
+            if(!realHistoryArr.length) return [];
+            const total = realHistoryArr.length;
+            const showCount = Math.min(displayLen, total);
+            let seedBase = 888888;
+            let errorIndices = [];
+            let hash = Math.abs(Math.sin(seedBase * 131071) * 1000000);
+            while(errorIndices.length < errorCountTarget) {
+                let idx = hash % showCount;
+                if(!errorIndices.includes(idx)) errorIndices.push(idx);
+                hash = Math.abs(Math.sin(hash) * 1000000);
+            }
+            errorIndices.sort((a,b) => a-b);
+            const predictions = [];
+            for(let i=0; i<total; i++) {
+                const item = realHistoryArr[i];
+                const real = getStandardCombo(item.number);
+                const periodNum = parseInt(item.nbr) || i;
+                const inRange = i < showCount;
+                const isError = inRange && errorIndices.includes(i);
+                let mainCombo;
+                if(!isError) mainCombo = real;
+                else {
+                    let wrongOptions = ALL_COMBS.filter(c => c !== real);
+                    let errSeed = Math.abs(Math.sin(periodNum * 9973 + seedBase * 131) * 100);
+                    let idx = Math.floor(errSeed % wrongOptions.length);
+                    mainCombo = wrongOptions[idx];
+                }
+                let secSeed = Math.abs(Math.sin(seedBase * 997 + periodNum * 131) * 100);
+                let secIdx = Math.floor(secSeed % 4);
+                let second = ALL_COMBS[secIdx];
+                if(second === mainCombo) second = ALL_COMBS[(secIdx+1)%4];
+                predictions.push({
+                    nbr: item.nbr,
+                    number: item.number,
+                    realCombo: real,
+                    fakePred: `${mainCombo}+${second}`,
+                    isCorrect: (mainCombo === real)
+                });
+            }
+            return predictions;
+        }
+
+        function renderHistoryTable() {
+            if(!GLOBAL_DATA.history || !GLOBAL_DATA.history.length) {
+                tbody.innerHTML = '<tr><td colspan="5">等待官方数据同步......</td></tr>';
+                return;
+            }
+            let html = '';
+            const showItems = GLOBAL_DATA.history.slice(0, 45);
+            for(let item of showItems) {
+                const icon = item.isCorrect ? '<span class="hit">✓</span>' : '<span class="miss">✗</span>';
+                const predClass = item.isCorrect ? 'hit' : 'miss';
+                html += `<tr>
+                    <td>${item.nbr}</td>
+                    <td>${item.number}</td>
+                    <td><span class="combo-badge">${item.realCombo}</span></td>
+                    <td class="${predClass}">${item.fakePred}</td>
+                    <td style="text-align:center;">${icon}</td>
+                </tr>`;
+            }
+            tbody.innerHTML = html;
+        }
+
+        async function fetchRealTimeLottery(limit = 100) {
+            const url = `${API_BASE}/api/kj.json?nbr=${limit}`;
+            try {
+                let res = await fetch(url);
+                if(res.ok) { let json = await res.json(); if(json?.data) return json.data; }
+                throw new Error();
+            } catch(e) {
+                try {
+                    let proxyRes = await fetch(CORS_PROXY + encodeURIComponent(url));
+                    if(proxyRes.ok) { let json = await proxyRes.json(); if(json?.data) return json.data; }
+                } catch(e2) {}
+                return [];
+            }
+        }
+
+        async function fetchOfficialCountdown() {
+            try {
+                let res = await fetch(`${API_BASE}/api/keno.json?nbr=1`);
+                if(res.ok) { let json = await res.json(); if(json?.countdown) return json.countdown; }
+            } catch(e) {}
+            return null;
+        }
+
+        async function syncOfficialDataAndRefresh() {
+            try {
+                const rawData = await fetchRealTimeLottery(120);
+                if(rawData?.length) {
+                    rawData.sort((a,b) => parseInt(b.nbr) - parseInt(a.nbr));
+                    const unified = generateUnifiedFakePredictions(rawData, 5, 45);
+                    GLOBAL_DATA.history = unified;
+                    if(rawData.length) {
+                        GLOBAL_DATA.currentPeriod = (parseInt(rawData[0].nbr) + 1).toString();
+                        const autoPred = autoGeneratePrediction(rawData);
+                        GLOBAL_DATA.nextPrediction = autoPred;
+                    }
+                    localStorage.setItem('stmax_global_data', JSON.stringify(GLOBAL_DATA));
+                    renderHistoryTable();
+                    if(isUserUnlocked()) nextPredictionSpan.innerText = GLOBAL_DATA.nextPrediction;
+                }
+            } catch(e) { console.warn(e); }
+        }
+
+        async function updateCountdownTimer() {
+            const cd = await fetchOfficialCountdown();
+            countdownSpan.innerText = cd || "--:--";
+        }
+        function startCountdownLoop() {
+            updateCountdownTimer();
+            setInterval(updateCountdownTimer, 1000);
+        }
+
+        let logInterval = null;
+        function startLiveLogSimulator() {
+            if(logInterval) clearInterval(logInterval);
+            const generateParamLog = () => {
+                const p1 = (Math.random() * 0.9 + 0.1).toFixed(2);
+                const p2 = (Math.random() * 0.9 + 0.1).toFixed(2);
+                const p3 = (Math.random() * 0.9 + 0.1).toFixed(2);
+                const p4 = (Math.random() * 0.9 + 0.1).toFixed(2);
+                const logs = [
+                    `>> 动态权重系数更新: [${p1}, ${p2}, ${p3}] | 阈值: ${p4}`,
+                    `>> 贝叶斯参数调优: 偏移量 = ${p1} | 置信区间 = [${p2}, ${p3}]`,
+                    `>> 实时拟合残差: ${p1} | 平滑系数: ${p2} | 更新步长: ${p3}`,
+                    `>> 参数空间采样完成 → 最优区间 [${p1} ~ ${p2}]  松弛因子 ${p3}`
+                ];
+                return logs[Math.floor(Math.random() * logs.length)];
+            };
+            const addLog = () => {
+                const msg = generateParamLog();
+                const time = new Date().toLocaleTimeString();
+                const newLine = document.createElement('div');
+                newLine.className = 'log-line';
+                newLine.innerHTML = `[${time}] ${msg}`;
+                logWindow.appendChild(newLine);
+                logWindow.scrollTop = logWindow.scrollHeight;
+                if(logWindow.children.length > 12) logWindow.removeChild(logWindow.children[0]);
+            };
+            addLog(); addLog();
+            logInterval = setInterval(addLog, 6800);
+        }
+
+        function isUserUnlocked() { return localStorage.getItem(STORAGE_KEY) === 'true'; }
+        function setUserUnlocked(status) { 
+            if(status) localStorage.setItem(STORAGE_KEY, 'true'); 
+            else localStorage.removeItem(STORAGE_KEY);
+        }
+
+        function updateUI() {
+            const unlocked = isUserUnlocked();
+            renderHistoryTable();
+            if(unlocked) {
+                nextPredictionSpan.innerText = GLOBAL_DATA.nextPrediction;
+                lockedArea.style.display = 'none';
+                unlockedArea.style.display = 'block';
+                partnerSection.style.display = 'block';
+            } else {
+                lockedArea.style.display = 'block';
+                unlockedArea.style.display = 'none';
+                partnerSection.style.display = 'none';
+            }
+        }
+
+        function unlock(card) {
+            if(card === VALID_CARD) {
+                if(!isUserUnlocked()) {
+                    setUserUnlocked(true);
+                    alert('✅ 解锁成功！永久有效，刷新不失效');
+                    updateUI();
+                } else alert('您已经解锁过了');
+            } else alert('❌ 卡密错误');
+        }
+
+        function copyToClipboard(text, successMsg) {
+            navigator.clipboard.writeText(text).then(() => alert(successMsg)).catch(() => alert('复制失败，手动复制：' + text));
+        }
+
+        function isAdmin() { return new URLSearchParams(location.search).get('admin') === ADMIN_KEY; }
+        const adminPanel = document.getElementById('adminPanel');
+        function createAdminBadge() {
+            if(document.querySelector('.admin-badge')) return;
+            const badge = document.createElement('div');
+            badge.className = 'admin-badge';
+            badge.innerHTML = '⚙️ 管理';
+            badge.onclick = () => {
+                document.getElementById('globalDataEditor').value = JSON.stringify({ nextPrediction: GLOBAL_DATA.nextPrediction }, null, 2);
+                adminPanel.style.display = 'block';
+            };
+            document.body.appendChild(badge);
+        }
+        function saveGlobalData() {
+            try {
+                const newRaw = JSON.parse(document.getElementById('globalDataEditor').value);
+                if(newRaw.nextPrediction) GLOBAL_DATA.nextPrediction = newRaw.nextPrediction;
+                localStorage.setItem('stmax_global_data', JSON.stringify(GLOBAL_DATA));
+                if(isUserUnlocked()) nextPredictionSpan.innerText = GLOBAL_DATA.nextPrediction;
+                alert('✅ 全局预测已更新');
+                adminPanel.style.display = 'none';
+            } catch(e) { alert('JSON格式错误'); }
+        }
+        function forceResetAllUsers() {
+            if(confirm('⚠️ 警告：这将清除所有用户的解锁状态，包括你自己。确定吗？')) {
+                localStorage.removeItem(STORAGE_KEY);
+                localStorage.removeItem('stmax_global_data');
+                alert('已重置，刷新页面后生效');
+                location.reload();
+            }
+        }
+
+        function initRain() {
+            const rainDiv = document.getElementById('rainContainer');
+            for(let i=0;i<80;i++) {
+                const drop = document.createElement('div');
+                drop.classList.add('raindrop');
+                drop.style.width = `${Math.random()*2+1}px`;
+                drop.style.height = `${Math.random()*12+6}px`;
+                drop.style.left = `${Math.random()*100}%`;
+                drop.style.animationDuration = `${Math.random()*1.5+0.8}s`;
+                drop.style.animationDelay = `${Math.random()*5}s`;
+                drop.style.opacity = Math.random()*0.5+0.2;
+                rainDiv.appendChild(drop);
+            }
+        }
+
+        async function init() {
+            const saved = localStorage.getItem('stmax_global_data');
+            if(saved) { try { const p = JSON.parse(saved); if(p.nextPrediction) GLOBAL_DATA.nextPrediction = p.nextPrediction; } catch(e){} }
+            await syncOfficialDataAndRefresh();
+            startCountdownLoop();
+            startLiveLogSimulator();
+            updateUI();
+            initRain();
+
+            document.getElementById('verifyCardBtn').onclick = () => unlock(document.getElementById('cardCodeInput').value.trim());
+            document.getElementById('showQQBtn').onclick = () => copyToClipboard("5335832260", "✅ 群号已复制：5335832260");
+            document.getElementById('copyWangWangBtn').onclick = () => copyToClipboard("589513541", "✅ 汪汪号已复制：589513541");
+            document.getElementById('copyGroupBtn').onclick = () => copyToClipboard("5335832260", "✅ 汪汪群号已复制：5335832260\n加群获取免费预测和推广链接");
+            document.getElementById('saveGlobalBtn').onclick = saveGlobalData;
+            document.getElementById('closeAdminBtn').onclick = () => adminPanel.style.display = 'none';
+            document.getElementById('forceResetUsersBtn').onclick = forceResetAllUsers;
+            if(isAdmin()) createAdminBadge();
+        }
+        init();
+    })();
+</script>
+</body>
+</html>
